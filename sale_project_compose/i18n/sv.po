@@ -1,0 +1,67 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* sale_project_compose
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 18.0-20261123\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-23 20:58+0000\n"
+"PO-Revision-Date: 2026-11-23 20:58+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: sale_project_compose
+#. odoo-python
+#: code:addons/sale_project_compose/models/sale_order.py:0
+msgid "<li>%(name)s (sequence %(sequence)s)</li>"
+msgstr "<li>%(name)s (sekvens %(sequence)s)</li>"
+
+#. module: sale_project_compose
+#. odoo-python
+#: code:addons/sale_project_compose/models/sale_order.py:0
+msgid "<p>Composed work steps from %s templates:</p><ul>%s</ul>"
+msgstr "<p>Sammanslagna arbetssteg från %s mallar:</p><ul>%s</ul>"
+
+#. module: sale_project_compose
+#: model_terms:ir.ui.view,arch_db:sale_project_compose.product_template_form_view_project_templates
+msgid "Composed from several templates"
+msgstr "Sammansatt från flera mallar"
+
+#. module: sale_project_compose
+#: model:ir.model,name:sale_project_compose.model_product_template
+msgid "Product"
+msgstr "Produkt"
+
+#. module: sale_project_compose
+#: model:ir.model,name:sale_project_compose.model_project_project
+msgid "Project"
+msgstr "Projekt"
+
+#. module: sale_project_compose
+#: model:ir.model.fields,field_description:sale_project_compose.field_product_product__project_template_ids
+#: model:ir.model.fields,field_description:sale_project_compose.field_product_template__project_template_ids
+msgid "Project Templates"
+msgstr "Projektmallar"
+
+#. module: sale_project_compose
+#: model:ir.model.fields,help:sale_project_compose.field_product_product__project_template_ids
+#: model:ir.model.fields,help:sale_project_compose.field_product_template__project_template_ids
+msgid ""
+"Projects marked as templates whose tasks are composed into one project when "
+"an order containing this product is confirmed."
+msgstr "Projekt märkta som mallar vars arbetssteg slås samman till ett projekt när en order med denna produkt bekräftas."
+
+#. module: sale_project_compose
+#: model:ir.model,name:sale_project_compose.model_sale_order
+msgid "Sales Order"
+msgstr "Försäljningsorder"
+
+#. module: sale_project_compose
+#: model:ir.model,name:sale_project_compose.model_sale_order_line
+msgid "Sales Order Line"
+msgstr "Orderrad"
