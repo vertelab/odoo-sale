@@ -123,7 +123,7 @@ class TestSaleOrderOKF(TransactionCase):
     def test_summary_carries_lines(self):
         """Radsammanfattningen ingår — raderna indexeras inte separat."""
         summary = self.order._okf_summary_source()
-        self.assertIn('1 rader', summary)
+        self.assertIn('1 lines', summary)
 
     def test_dirty_fields(self):
         """state/amount_total/partner_id är dirty-fält."""

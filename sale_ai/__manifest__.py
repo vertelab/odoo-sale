@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Sale: AI Bridge',
-    'version': '18.0.1.0.0',
-    'summary': 'Session context for sale.order + OKF indexing',
+    'version': '18.0.1.1.0',
+    'summary': 'Sale coach, session context for sale.order + OKF indexing',
     'category': 'Sales',
     'author': 'Vertel Sverige AB',
     'website': 'https://vertel.se',
@@ -26,14 +26,26 @@
         ACCESS: the concept is company knowledge, but access follows the
         order's read rights. A quotation a user may not read must not be
         injected.
+
+        COACH: the `Säljcoach` coworker reads an opportunity (crm.lead) and
+        a quotation (sale.order), assesses the deal against a qualification
+        framework, proposes a conversational approach, and documents the
+        assessment as an INTERNAL note. It changes no business data — the
+        note is the only write path. The methodology lives in four skills in
+        this module, not in the core.
     """,
     'depends': [
         'sale',
+        'crm',
         'ai_agent_core',
     ],
     'data': [
         'security/ir.model.access.csv',
         'data/okf_artifact_types_sale.xml',
+        'data/sale_tools.xml',
+        'data/sale_skills.xml',
+        'data/sale_agents.xml',
+        'data/sale_coworkers.xml',
     ],
     'demo': [],
     'application': False,

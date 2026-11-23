@@ -1,23 +1,25 @@
 # -*- coding: utf-8 -*-
-"""sale.order — OKF-indexerbar (sale_ai).
+"""sale.order — OKF indexable (sale_ai).
 
-`sale-ai-bridge`: en offert ÄR kunskap — vad kunden beställde, till vilket
-pris, med vilka villkor. Men den syns inte i minnet utan denna brygga.
+`sale-ai-bridge`: a quotation IS knowledge — what the customer ordered, at
+what price, under what terms. But it is invisible to memory without this
+bridge.
 
-SCOPE: `company` — en offert är företagets kunskap, inte säljarens. Access
-följer orderns läsrätt (via `_resolve_visible_sources` i kärnan).
+SCOPE: `company` — a quotation is the company's knowledge, not the
+salesperson's. Access follows the order's read rights (via
+`_resolve_visible_sources` in the core).
 
-RADERNA: `sale.order.line` indexeras INTE separat. De bärs av orderns
-sammanfattning. Tjugo rader gånger tiotusen ordrar = tvåhundratusen
-koncept av brus.
+LINES: `sale.order.line` is NOT indexed separately. The lines are carried
+by the order summary. Twenty lines times ten thousand orders = two hundred
+thousand concepts of noise.
 
-KONTRAKTET (verifierat mot ai_okf_mixin.py 2026-11-19):
-  `_okf_concept_key(lang=None, owner_id=None)` — default `<modell>,<id>`
-  `_okf_owner_vals()` — exakt EN ägare
-  `_okf_summary_source(owner_vals=None)` — sammanfattningen
-  `_okf_dirty_fields()` — fält vars ändring gör OKF-fälten inaktuella
-  `_okf_artifact_type()` — bryggans egen typ
-  `_okf_skip_reason()` — None = indexera
+CONTRACT (verified against ai_okf_mixin.py 2026-11-19):
+  `_okf_concept_key(lang=None, owner_id=None)` — default `<model>,<id>`
+  `_okf_owner_vals()` — exactly ONE owner
+  `_okf_summary_source(owner_vals=None)` — the summary
+  `_okf_dirty_fields()` — fields whose change makes the OKF fields stale
+  `_okf_artifact_type()` — the bridge's own type
+  `_okf_skip_reason()` — None = index
 
 The model owns its SOURCES; `ai.okf.mixin` owns the fields and the flag.
 """
@@ -29,28 +31,28 @@ class SaleOrder(models.Model):
     _name = 'sale.order'
     _inherit = ['sale.order', 'ai.okf.mixin']
 
-    # OKF-taggar: egen relationstabell (en many2many kan inte ligga på en
-    # abstrakt mixin — den ger samma tabell för alla ärvande modeller).
+    # OKF tags: own relation table (a many2many cannot live on an abstract
+    # mixin — it would give the same table to every inheriting model).
     okf_tags = fields.Many2many(
         'ai.okf.tag', 'sale_order_okf_tag_rel', 'res_id', 'tag_id',
         string='OKF Tags')
 
-    # ── Källor ─────────────────────────────────────────────────────────
+    # ── Sources ────────────────────────────────────────────────────────
     #
-    # `okf_body`  generisk: `name` + `client_order_ref` + `note`
-    # `okf_tags`  egen relationstabell ovan
-    # `okf_links` generisk: `partner_id` (res.partner bär mixinen via
+    # `okf_body`  generic: `name` + `client_order_ref` + `note`
+    # `okf_tags`  own relation table above
+    # `okf_links` generic: `partner_id` (res.partner carries the mixin via
     #             base_ai), `company_id`
 
     def _okf_artifact_type(self):
-        """Bryggans egen typ (okf-mixin D12)."""
+        """The bridge's own type (okf-mixin D12)."""
         return 'sale_order'
 
     def _okf_summary_source(self, owner_vals=None):
-        """Kund, status, belopp, valuta, datum och radsammanfattning.
+        """Customer, status, amount, currency, date and line summary.
 
-        Deterministisk och gratis — ingen LLM behövs för att veta att en
-        offerta sammanfattas av kund, belopp och rader.
+        Deterministic and free — no LLM is needed to know that a quotation
+        is summarised by customer, amount and lines.
         """
         self.ensure_one()
         parts = []
@@ -69,34 +71,34 @@ class SaleOrder(models.Model):
             for line in self.order_line:
                 key = line.product_id.type if line.product_id else 'other'
                 kinds[key] = kinds.get(key, 0) + 1
-            parts.append('%d rader (%s)' % (
+            parts.append('%d lines (%s)' % (
                 len(self.order_line),
-                ', '.join('%d st %s' % (n, k) for k, n in kinds.items())))
+                ', '.join('%d x %s' % (n, k) for k, n in kinds.items())))
         return ' — '.join(parts) if parts else None
 
     def _okf_dirty_fields(self):
-        """Fält vars ändring gör OKF-fälten inaktuella.
+        """Fields whose change makes the OKF fields stale.
 
-        state/amount_total/partner_id ändrar sammanfattningen. Interna
-        noteringar säger inget om kunskapen och ska inte flagga.
+        state/amount_total/partner_id change the summary. Internal notes
+        say nothing about the knowledge and must not flag.
         """
         return {'state', 'amount_total', 'partner_id', 'currency_id',
                 'date_order', 'order_line', 'active'}
 
     def _okf_skip_reason(self):
-        """Annullerad order = "tomt just nu", inte "tomt för alltid".
+        """A cancelled order is "empty right now", not "empty forever".
 
-        Konceptet arkiveras via retention, inte genom att hoppas över här.
+        The concept is archived via retention, not by skipping it here.
         """
         return None
 
-    # ── Registrering (okf-mixin D11) ───────────────────────────────────
+    # ── Registration (okf-mixin D11) ───────────────────────────────────
 
     def _register_hook(self):
-        """Registrera modellen för dirty-indexering.
+        """Register the model for dirty indexing.
 
-        Registrering, inte överridning: `_okf_indexable_models()` är en
-        `@api.model` på en abstrakt modell.
+        Registration, not overriding: `_okf_indexable_models()` is an
+        `@api.model` on an abstract model.
         """
         res = super()._register_hook()
         self.env['ai.okf.mixin']._okf_register_indexable('sale.order')

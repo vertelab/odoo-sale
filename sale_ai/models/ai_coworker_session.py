@@ -1,16 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Kostnadskontext på ai.coworker.session — domänfält för sale.
+"""Session context on ai.coworker.session — sale domain fields.
 
-`sale-ai-bridge`: `order_id` läggs via arv i bryggan (core förblir
-domän-rent). `partner_id`/`pi_session_id`/`cost_context_confirmed` ligger
-i ai_agent_core (res.partner = basmodul).
+`sale-ai-bridge`: `order_id` is added by inheritance in the bridge (the
+core stays domain-free). `partner_id`/`pi_session_id`/
+`cost_context_confirmed` live in ai_agent_core (res.partner is a base
+model).
 
-Registrerar även resolver-strategin "sale_partner" i core-registret så
-coworkers med `cost_context_partner_strategy = "sale_partner"` får
-partnern härledd via order → kund.
+Also registers the `sale_partner` resolver strategy in the core registry,
+so coworkers with `cost_context_partner_strategy = "sale_partner"` get the
+partner derived via order → customer.
 
-Mönstret är project_ai:s (`project_ai/models/ai_coworker_session.py`) —
-samma hooks, samma självständighet, samma "senast arbetad kontext vinner".
+`sale-coach`: `lead_id` is the coach's context — a session that works with
+a crm.lead must know which opportunity it is coaching.
+
+The pattern is project_ai's (`project_ai/models/ai_coworker_session.py`) —
+same hooks, same independence, same "most recently worked context wins".
 """
 
 import logging
@@ -22,42 +26,51 @@ _logger = logging.getLogger(__name__)
 
 
 def _sale_partner_strategy(session):
-    """Resolver: hitta res.partner via order → kund.
+    """Resolver: find res.partner via order → customer, else lead → customer.
 
-    Ingen gissning: saknas order sätts ingen partner. En påhittad kund i
-    kostnadskontexten är värre än ingen kund.
+    No guessing: without an order or a lead no partner is set. An invented
+    customer in the cost context is worse than no customer.
     """
     if session.order_id and session.order_id.partner_id:
         session.partner_id = session.order_id.partner_id.id
+    elif session.lead_id and session.lead_id.partner_id:
+        session.partner_id = session.lead_id.partner_id.id
 
 
 try:
     from odoo.addons.ai_agent_core.models.ai_session import (
         register_cost_context_strategy)
     register_cost_context_strategy('sale_partner', _sale_partner_strategy)
-except Exception as e:  # pragma: no cover — modulordning
-    _logger.warning('kunde inte registrera sale_partner-strategi: %s', e)
+except Exception as e:  # pragma: no cover — module load order
+    _logger.warning('could not register the sale_partner strategy: %s', e)
 
 
 class AICoworkerSessionSale(models.Model):
     _inherit = 'ai.coworker.session'
 
     order_id = fields.Many2one(
-        'sale.order', string='Offert/Order', index=True,
+        'sale.order', string='Quotation/Order', index=True,
         ondelete='set null',
-        help='Order (sale.order) som sessionen arbetar med. Kund härleds '
-             'via ordern.')
+        help='Order (sale.order) the session works with. The customer is '
+             'derived from the order.')
 
-    def _capture_context(self, order=None, partner=None, object_ref=None,
-                         **kwargs):
-        """En enda skrivpunkt för sälj-kostnadskontext.
+    lead_id = fields.Many2one(
+        'crm.lead', string='Opportunity', index=True,
+        ondelete='set null',
+        help='Opportunity (crm.lead) the session coaches. The customer is '
+             'derived from the opportunity when no order is set.')
 
-        Härledning: order_id ← order; partner_id ← order.partner_id.
-        Befintliga värden behålls om inget nytt ges ("senast arbetad
-        kontext vinner" — inga nollställningar).
+    def _capture_context(self, order=None, lead=None, partner=None,
+                         object_ref=None, **kwargs):
+        """Single write point for the sale cost context.
 
-        Anropar super() så övriga bryggor (project_ai, prd_ai) samlas i
-        MRO-kedjan.
+        Derivation: order_id ← order; lead_id ← lead;
+        partner_id ← order.partner_id (or lead.partner_id). Existing values
+        are kept when nothing new is given ("most recently worked context
+        wins" — no resets).
+
+        Calls super() so other bridges (project_ai, prd_ai) join the MRO
+        chain.
         """
         self.ensure_one()
         vals = {}
@@ -66,11 +79,18 @@ class AICoworkerSessionSale(models.Model):
                 self.env['sale.order'].browse(int(order))
             if o:
                 vals['order_id'] = o.id
-                # "Senast arbetad kontext vinner" — men en SAT partner
-                # behålls. Att skriva över den vore att tappa en kund som
-                # redan bekräftats för sessionen.
+                # "Most recently worked context wins" — but a partner that
+                # is already set is kept. Overwriting it would lose a
+                # customer already confirmed for the session.
                 if o.partner_id and not self.partner_id:
                     vals['partner_id'] = o.partner_id.id
+        if lead:
+            l = lead if isinstance(lead, models.BaseModel) else \
+                self.env['crm.lead'].browse(int(lead))
+            if l:
+                vals['lead_id'] = l.id
+                if l.partner_id and not self.partner_id:
+                    vals['partner_id'] = l.partner_id.id
         if partner:
             par = partner if isinstance(partner, models.BaseModel) else \
                 self.env['res.partner'].browse(int(partner))
@@ -81,10 +101,10 @@ class AICoworkerSessionSale(models.Model):
         return super()._capture_context(object_ref=object_ref)
 
     def _session_capture_context(self):
-        """Core-hook: härled partner via resolver-strategin (sale_ai).
+        """Core hook: derive the partner via the resolver strategy (sale_ai).
 
-        Självständig (anropar strategin direkt) så den fungerar även om
-        coworkerns `cost_context_partner_strategy` inte satts än.
+        Self-contained (calls the strategy directly) so it works even when
+        the coworker's `cost_context_partner_strategy` is not set yet.
         """
         self.ensure_one()
         try:
@@ -94,14 +114,14 @@ class AICoworkerSessionSale(models.Model):
         return super()._session_capture_context()
 
     def _session_auto_capture(self, prompt):
-        """Deterministisk kontextfångst ur användarens prompt.
+        """Deterministic context capture from the user's prompt.
 
-        - `SO<nummer>` / `S0<nummer>` (Odoo:s ordernamn) → order via `name`
-        - `offert <id>` / `order <id>` / `#<id>` → order via numeriskt id
+        - `SO<number>` / `S0<number>` (Odoo order names) → order by `name`
+        - `offert <id>` / `order <id>` / `#<id>` → order by numeric id
 
-        Fångar bara när order saknas ('senast arbetad kontext vinner').
-        Tyst no-op vid fel — hooks får aldrig kasta. Anropar super() så
-        övriga bryggor också fångas.
+        Only captures when no order is set ("most recently worked context
+        wins"). Silent no-op on error — hooks must never raise. Calls
+        super() so other bridges capture too.
         """
         self.ensure_one()
         try:
@@ -109,7 +129,7 @@ class AICoworkerSessionSale(models.Model):
             if not text:
                 return super()._session_auto_capture(prompt)
             if not self.order_id:
-                # Odoo:s ordernamn: S00042 / SO42
+                # Odoo order names: S00042 / SO42
                 m = re.search(r'\bS[O0]\s*(\d{2,})\b', text, re.I)
                 if m:
                     o = self.env['sale.order'].search(
@@ -120,7 +140,7 @@ class AICoworkerSessionSale(models.Model):
                     if o.exists():
                         self._capture_context(order=o)
                         return super()._session_auto_capture(prompt)
-                # Numeriskt id: "offert 42" / "order #42"
+                # Numeric id: "offert 42" / "order #42"
                 m = re.search(
                     r'(?:offert|order)\s*#?\s*(\d{2,})', text, re.I)
                 if m:

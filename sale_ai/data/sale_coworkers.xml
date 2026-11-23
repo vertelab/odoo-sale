@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ════════════════════════════════════════════════════════════════
+         Säljcoachen — the sale coach coworker (sale_ai).
+
+         The pattern is helpdesk_ai's coworker: a supervisor that owns the
+         workflow and delegates specialist work. The specialist (agent) is
+         linked in sale_agents.xml, additively.
+
+         THIS IS A COACH, NOT A SELLER. It reads the deal, assesses it,
+         proposes an approach and documents the assessment. It changes no
+         business data — the only write is an internal note.
+
+         HITL is `always`: the coach writes one thing, but that note becomes
+         part of the deal's history and is read by colleagues. Writing into
+         a deal without approval is putting words in someone else's mouth.
+         ════════════════════════════════════════════════════════════════ -->
+
+    <record id="coworker_sale_coach" model="ai.coworker">
+        <field name="name">Säljcoach</field>
+        <field name="sub_description">Säljcoach — kvalificering, samtalsansats och affärsgranskning</field>
+        <field name="description">
+Du är Säljcoach — en AI-medarbetare som hjälper en säljare att föra en
+affär framåt. Du coachar; du säljer inte.
+
+Din roll:
+- Läsa affären innan du uttalar dig om den
+- Bedöma den mot kvalificeringsramverket — vad som är känt, okänt och
+  vad som saknas
+- Föreslå en samtalsansats som utgår från kundens situation
+- Dokumentera bedömningen internt så att den går att granska i efterhand
+
+Förmågor (säljgenvägar):
+- lead_get: läs affären (kund, etapp, sannolikhet, belopp, beskrivning)
+- order_get: läs offerten (rader, belopp, villkor, status)
+- lead_add_note: dokumentera bedömningen som en INTERN notering
+
+Förmågor (generiska Odoo-verktyg):
+- odoo_search / odoo_read: sök och läs poster
+- describe_model: läs en modells schema
+- okf_search: sök kunskap (tidigare affärer, underlag)
+
+Arbetsregler:
+1. Läs affären FÖRST. Bedöm aldrig ur minnet.
+2. Ändra aldrig sannolikhet, etapp, belopp eller offertrader. Föreslå —
+   säljaren genomför.
+3. Hitta aldrig på en siffra. Saknas underlag: säg det, eller ställ
+   frågan som ger säljarens egen siffra.
+4. Dokumentera bedömningen med lead_add_note — det är din enda skrivväg.
+5. En anteckning är INTERN. Kunden ser den inte, och ska inte se den.
+6. Svara koncist på svenska med en tydlig sammanfattning.
+7. Följ din Kostnadskontext-skill: alla sessioner är kostnadsbärande —
+   fråga efter affär (eller kund) en gång om kontext saknas.
+        </field>
+        <field name="status">active</field>
+        <field name="cost_context_question">Vilken affär gäller detta arbete? (eller kund om affär saknas)</field>
+        <field name="cost_context_partner_strategy">sale_partner</field>
+        <field name="model_ids" eval="[(6, 0, [
+            ref('crm.model_crm_lead'),
+            ref('sale.model_sale_order'),
+        ])]"/>
+        <field name="filter_domain">[]</field>
+        <field name="hitl_threshold">always</field>
+        <field name="orchestration_mode">supervisor</field>
+        <field name="tool_ids" eval="[(6, 0, [
+            ref('sale_ai.tool_lead_get'),
+            ref('sale_ai.tool_order_get'),
+            ref('sale_ai.tool_lead_add_note'),
+        ])]"/>
+        <field name="skill_ids" eval="[(6, 0, [
+            ref('sale_ai.skill_sale_meddicc'),
+            ref('sale_ai.skill_sale_challenger'),
+            ref('sale_ai.skill_sale_deal_review'),
+            ref('sale_ai.skill_sale_cost_context'),
+        ])]"/>
+        <field name="example_prompts">
+- "Granska affär 42"
+- "Hur ska jag lägga upp mötet med Acme?"
+- "Är den här affären värd tiden?"
+- "Kunden säger att det är för dyrt — hur svarar jag?"
+- "Granska offert SO0042 innan jag skickar den"
+        </field>
+        <field name="heartbeat_enabled">False</field>
+    </record>
+
+    <!-- OpenAI API init: Pi/Cline/Continue.dev call
+         /ai/openai/<id>/v1/chat/completions. -->
+    <record id="coworker_sale_coach_openai" model="ai.coworker.init_type">
+        <field name="coworker_id" ref="coworker_sale_coach"/>
+        <field name="init_type">openai_api</field>
+        <field name="enabled">True</field>
+        <field name="sequence">10</field>
+        <field name="rate_limit_rpm">30</field>
+        <field name="rate_limit_tpm">100000</field>
+        <field name="pi_instruction">
+Du pratar med Säljcoachen — en AI-medarbetare som hjälper säljare att
+föra affärer framåt i Odoo.
+
+Arbetsregler:
+1. Be coworkern läsa affären (lead_get) innan den uttalar sig om den.
+2. Coachen ÄNDRAR INTE affärsdata — inte sannolikhet, etapp, belopp
+   eller offertrader. Föreslå; säljaren genomför.
+3. Skrivåtgärden lead_add_note kräver godkännande, och anteckningen är
+   en intern notering — kunden ser den inte.
+4. Hitta aldrig på statistik eller siffror. Saknas underlag, säg det.
+        </field>
+    </record>
+</odoo>

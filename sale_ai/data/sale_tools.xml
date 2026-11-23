@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Sale coach tools (sale_ai).
+
+        Thin shells: the business logic lives in the `sale.ai` model
+        (models/sale_ai.py), the same pattern as helpdesk_ai's `helpdesk.ai`.
+        That makes the logic testable and readable.
+
+        THREE tools, not six. An opportunity has no stage/priority/thread
+        mechanics that the coach should touch: it READS the deal and the
+        quotation, and its only write is an internal note.
+
+        Every tool calls `_capture_session_from_lead`/`_capture_session_from_order`
+        via the model, so the session gets `lead_id`/`order_id` + `partner_id`
+        when a tool touches a deal — that is what gives cost context, lineage
+        and memory a target.
+    -->
+
+    <!-- ── lead_get — read an opportunity ───────────────────────────── -->
+    <record id="tool_lead_get" model="ai.tool">
+        <field name="name">lead_get</field>
+        <field name="description">Read a CRM opportunity (crm.lead). Returns JSON with id, name, customer, stage, probability, expected revenue, currency, expected close date, owner, team and description. Use this BEFORE assessing or coaching on a deal — never assess from memory.</field>
+        <field name="parameters">{"type": "object", "properties": {"lead_id": {"type": "integer", "description": "ID of the crm.lead"}}, "required": ["lead_id"]}</field>
+        <field name="risk_level">read_only</field>
+        <field name="code"><![CDATA[
+async def execute(lead_id):
+    """Read an opportunity."""
+    res = env['sale.ai'].lead_get(int(lead_id))
+    return json.dumps(res, ensure_ascii=False, default=str)
+]]></field>
+    </record>
+
+    <!-- ── order_get — read a quotation ─────────────────────────────── -->
+    <record id="tool_order_get" model="ai.tool">
+        <field name="name">order_get</field>
+        <field name="description">Read a quotation (sale.order) for review before it goes out. Returns JSON with id, name, customer, state, amounts, currency, payment terms, dates, the internal note, a line summary and the lines themselves. Read-only: this tool never changes the order.</field>
+        <field name="parameters">{"type": "object", "properties": {"order_id": {"type": "integer", "description": "ID of the sale.order"}}, "required": ["order_id"]}</field>
+        <field name="risk_level">read_only</field>
+        <field name="code"><![CDATA[
+async def execute(order_id):
+    """Read a quotation."""
+    res = env['sale.ai'].order_get(int(order_id))
+    return json.dumps(res, ensure_ascii=False, default=str)
+]]></field>
+    </record>
+
+    <!-- ── lead_add_note — the only write path ──────────────────────── -->
+    <record id="tool_lead_add_note" model="ai.tool">
+        <field name="name">lead_add_note</field>
+        <field name="description">Post an INTERNAL note on an opportunity's chatter. The note is visible to colleagues in Odoo but is NOT sent to the customer — it is not an email and does not notify anyone outside. Use it to document an assessment: what was reviewed, which qualification factors are missing, and the proposed next step. This is the coach's only write path; it changes no business field (not probability, stage, amount or lines).</field>
+        <field name="parameters">{"type": "object", "properties": {"lead_id": {"type": "integer", "description": "ID of the crm.lead"}, "body": {"type": "string", "description": "the note text (plain text or HTML)"}}, "required": ["lead_id", "body"]}</field>
+        <field name="risk_level">write</field>
+        <field name="code"><![CDATA[
+async def execute(lead_id, body):
+    """Post an internal note."""
+    ok, msg = env['sale.ai'].lead_add_note(int(lead_id), str(body))
+    return msg
+]]></field>
+    </record>
+
+</odoo>

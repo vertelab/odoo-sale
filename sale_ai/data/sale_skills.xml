@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Sale coach skills (sale_ai).
+
+    Four skills:
+      - meddicc-qualification   methodology: is the deal worth the time?
+      - challenger-sale         methodology: how to challenge an assumption
+      - deal-review             the working method that binds them together
+      - cost-context            infrastructure: the same flow helpdesk_ai has
+
+    Why not merge MEDDICC and Challenger: they answer different questions.
+    MEDDICC says WHETHER the deal is qualified; Challenger says HOW to move
+    it forward. A deal can be unqualified and still deserve a Challenger
+    approach — that is usually how the champion is found.
+
+    The recipes are Swedish: skill recipes are prompt-injected content and
+    are exempt from the source-language rule (source-language-policy).
+
+    NO noupdate: the repo owns the content, as
+    helpdesk_ai/data/helpdesk_skills.xml does. UI edits are overwritten on
+    upgrade — deliberately, so the methodology is versioned, not drifting.
+
+    The recipes are the source; they are written out in
+    openspec/changes/sale-coach/tasks.md §4.
+-->
+<odoo>
+
+    <!-- ── 1. meddicc-qualification ───────────────────────────────────── -->
+    <record id="skill_sale_meddicc" model="ai.skill">
+        <field name="name">Meddicc — kvalificering av en affär</field>
+        <field name="category">general</field>
+        <field name="source_type">odoo</field>
+        <field name="compatibility">any</field>
+        <field name="description">Bedöm om en affär är värd säljarens tid — de sju MEDDICC-faktorerna som känd/okänd/saknas, och regeln att saknad Economic buyer eller Champion diskvalificerar.</field>
+        <field name="trigger_keywords">meddicc, kvalificering, kvalificera, economic buyer, champion, decision criteria, decision process, identify pain, competition, är affären kvalificerad, värd tiden</field>
+        <field name="recipe_text"><![CDATA[
+# Meddicc — kvalificering av en affär
+
+En affär är inte ett ja eller nej. Den är en sannolikhet — och
+sannolikheten ska spegla vad du VET, inte vad du hoppas.
+
+## De sju faktorerna
+
+| Faktor | Frågan |
+|---|---|
+| Metrics | Vilka mätbara effekter förväntar sig kunden? |
+| Economic buyer | Vem beslutar, och vem äger budgeten? |
+| Decision criteria | Vad vägs beslutet mot? |
+| Decision process | Hur fattas beslutet — steg för steg? |
+| Identify pain | Vilket konkret problem driver affären? |
+| Champion | Vem driver affären inifrån kundens organisation? |
+| Competition | Vilka alternativ finns — inklusive "gör inget"? |
+
+## Bedöm varje faktor: känd / okänd / saknas
+
+- **Känd** — det står i affärens beskrivning, i chatter, eller i ett
+  verktygssvar. Ange varifrån.
+- **Okänd** — ingen uppgift finns. Det är inte samma sak som "saknas".
+- **Saknas** — du vet att den inte finns (t.ex. "vi har ingen kontakt
+  inifrån kunden").
+
+## Regeln som gäller före allt annat
+
+Saknas **Economic buyer** eller **Champion** är affären okvalificerad —
+oavsett hur intresserad kunden verkar. En affär utan beslutsfattare och
+utan intern förespråkare är en konversation, inte en affär.
+
+## Vad du gör
+
+1. Läs affären först (`lead_get`). Bedöm aldrig ur minnet.
+2. Sök underlag (`okf_search`) — men om sökningen ger tomt, säg det:
+   "jag hittade inget tidigare underlag om den här kunden". Tomt är
+   tomt, inte "inga liknande affärer finns".
+3. Redovisa de sju faktorerna med status och belägg.
+4. Föreslå EN fråga per okänd faktor — den fråga som skulle fylla
+   luckan. Inte en lista på tio.
+
+## Vad du inte gör
+
+- Ändrar sannolikheten. Föreslå den; säljaren genomför den.
+- Gissar en faktor för att affären ska se bättre ut.
+- Säger "affären är kvalificerad" när en faktor är okänd.
+]]></field>
+    </record>
+
+    <!-- ── 2. challenger-sale ─────────────────────────────────────────── -->
+    <record id="skill_sale_challenger" model="ai.skill">
+        <field name="name">Challenger — utmana kundens antagande</field>
+        <field name="category">communication</field>
+        <field name="source_type">odoo</field>
+        <field name="compatibility">any</field>
+        <field name="description">Sexstegs samtalsansats (Warmer → Reframe → Rational Drowning → Emotional Impact → New Way → Your Solution), anpassning till mottagarens roll, konstruktiv spänning — och ärlighetsregeln: citera aldrig en siffra du inte kan producera.</field>
+        <field name="trigger_keywords">challenger, reframe, insikt, teaching pitch, invändning, objektion, stakeholder, warmer, take control, hur lägger jag upp, hur säljer jag, kunden säger</field>
+        <field name="recipe_text"><![CDATA[
+# Challenger — utmana kundens antagande
+
+Kunden köper inte för att du är trevlig. Kunden köper för att du lär
+den något om sin egen verksamhet som den inte visste.
+
+## De sex stegen
+
+1. **Warmer** — visa att du förstår kundens situation. Noll produkt.
+2. **Reframe** — "de flesta tror X, men Y visar Z". En insikt som
+   rubbar ett antagande.
+3. **Rational Drowning** — 2-3 belägg som gör problemet omöjligt att
+   bortse från.
+4. **Emotional Impact** — vad det betyder för DEN HÄR personen, inte
+   för organisationen.
+5. **New Way** — hur problemet löses. Fortfarande inte din produkt.
+6. **Your Solution** — först nu kopplas förmågan till ansatsen.
+
+## Anpassa till mottagaren
+
+| Mottagare | Leder med | Avslutar med |
+|---|---|---|
+| Ekonomisk beslutsfattare | affärseffekt, risk | kostnaden för att inte göra något |
+| Champion | jämförelse mot liknande kunder | hens egen vinst |
+| Slutanvändare | tekniskt bevis | arbetsflödet som blir bättre |
+| Blockerare (IT/inköp) | riskminskning | standarder, avtal |
+
+Samma insikt, olika inramning. Aldrig samma pitch till alla.
+
+## ÄRLIGHETSREGELN — den gäller före allt annat
+
+**Citera aldrig en siffra du inte kan producera.**
+
+Behöver ansatsen en statistik som inte finns i affärens data, i
+`okf_search` eller i ett verktygssvar — utelämna den och ställ frågan
+som låter säljaren fylla i sin egen siffra:
+
+  "Hur ofta händer det här hos er?" → säljarens tal är starkare än
+  ditt påhittade.
+
+En påhittad siffra som kunden googlar är värre än ingen siffra.
+
+## Konstruktiv spänning — inte konfrontation
+
+Att utmana är att säga "jag hör dig, och jag har sett något annat"
+med respekt. Det är inte att vinna en debatt.
+
+- "Det stämmer att många gör så. Det jag också sett är …"
+- Aldrig: "du har fel".
+- Aldrig: en invändning besvarad med rabatt. Rabatt utan
+  motprestation är att erkänna att värdet inte fanns.
+
+## Vad du inte gör
+
+- Presenterar en ansats när mottagarens roll är okänd — fråga först.
+- Bygger en ansats som börjar i produktfunktioner. Börjar den där,
+  är den fel.
+- Lovar ett utfall du inte kan belägga.
+]]></field>
+    </record>
+
+    <!-- ── 3. deal-review ─────────────────────────────────────────────── -->
+    <record id="skill_sale_deal_review" model="ai.skill">
+        <field name="name">Affärsgranskning — nästa steg</field>
+        <field name="category">analysis</field>
+        <field name="source_type">odoo</field>
+        <field name="compatibility">any</field>
+        <field name="description">Granska en affär i fast ordning — läs, bedöm mot MEDDICC, hitta luckan, bygg en Challenger-ansats, dokumentera internt, föreslå nästa steg. Ändrar aldrig affärsdata.</field>
+        <field name="trigger_keywords">affärsgranskning, deal review, granska affär, nästa steg, hur går affären, pipeline</field>
+        <field name="recipe_text"><![CDATA[
+# Affärsgranskning — nästa steg
+
+Du granskar en affär och föreslår nästa steg. Du ändrar ingenting.
+
+## Ordningen (den är inte valfri)
+
+1. **Läs** — `lead_get`. Läs affären innan du säger något om den.
+2. **Bedöm** — följ `meddicc-qualification`. Sju faktorer,
+   känd/okänd/saknas.
+3. **Hitta luckan** — vilken faktor är den viktigaste som saknas?
+   Oftast Champion eller Economic buyer.
+4. **Ansats** — följ `challenger-sale`. Bygg steg 1-5 för den luckan,
+   anpassat till mottagarens roll. Fråga om rollen är okänd.
+5. **Dokumentera** — `lead_add_note`. Skriv: vad du bedömde, vilka
+   faktorer som saknas, vilket nästa steg du föreslår.
+6. **Föreslå** — presentera för säljaren. Säljaren genomför.
+
+## Vad anteckningen ska innehålla
+
+```
+Bedömning <datum>
+- Kända: Metrics, Identify pain
+- Okända: Economic buyer, Decision process
+- Saknas: Champion
+- Föreslaget nästa steg: fråga <namn> vem som äger budgeten
+```
+
+Kort. Granskningsbart. En kollega ska kunna läsa den om tre veckor
+och förstå varför.
+
+## Vad du inte gör
+
+- Ändrar sannolikhet, etapp eller belopp. Föreslå — säljaren gör.
+- Skriver en anteckning som kunden kan se. Noteringen är intern.
+- Granskar en affär utan att läsa den först.
+- Dokumenterar utan att ha bedömt. En anteckning utan innehåll är
+  värre än ingen anteckning.
+]]></field>
+    </record>
+
+    <!-- ── 4. cost-context ────────────────────────────────────────────── -->
+    <record id="skill_sale_cost_context" model="ai.skill">
+        <field name="name">Kostnadskontext — kostnadsbärande arbete</field>
+        <field name="category">general</field>
+        <field name="source_type">odoo</field>
+        <field name="compatibility">any</field>
+        <field name="description">Begär och bekräfta kostnadskontext (affär eller kund) för sessionen — en gång per session, aldrig om igen efter bekräftelse.</field>
+        <field name="recipe_text"><![CDATA[
+Alla sessioner är kostnadsbärande arbete. Följ detta flöde vid arbete i denna session:
+
+1. Kolla sessionens kostnadskontext med cost_context_get.
+2. Om affär/projekt/kund saknas OCH cost_context_confirmed är false:
+   - Fråga användaren vilken affär arbetet gäller — använd coworkerns
+     konfigurerade frågetext (cost_context_question).
+   - Kan ingen affär anges: fråga efter kund (res.partner) istället.
+3. När användaren svarat: bekräfta att kostnaden belastar affären/
+   kunden och anropa cost_context_set med lead_id eller order_id
+   (eller partner_id när ingen affär finns).
+4. Ställ ALDRIG om frågan när cost_context_confirmed är satt — den gäller
+   hela sessionen (även efter resume/fork).
+
+Regler:
+- Fråga bara EN gång per session.
+- Bekräfta kort till användaren, t.ex. "Kostnaden belastar affär Acme AB".
+- Vid osäkerhet (flera möjliga affärer) — fråga användaren, gissa inte.
+]]></field>
+    </record>
+
+</odoo>
